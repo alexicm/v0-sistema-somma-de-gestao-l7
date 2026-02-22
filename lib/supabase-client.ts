@@ -1,18 +1,38 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+// Lazy initialization to avoid errors during build time
+let supabaseInstance: ReturnType<typeof createSupabaseClient> | null = null;
 
-if (!supabaseUrl || !supabaseKey) {
-  throw new Error(
-    "Missing Supabase credentials. Please check your environment variables."
-  );
+function getSupabaseClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !supabaseKey) {
+    throw new Error(
+      "Missing Supabase credentials. Please check your environment variables."
+    );
+  }
+
+  if (!supabaseInstance) {
+    supabaseInstance = createSupabaseClient(supabaseUrl, supabaseKey);
+  }
+
+  return supabaseInstance;
 }
 
-export const supabase = createSupabaseClient(supabaseUrl, supabaseKey);
+// Export a getter that lazily initializes the client
+export const supabase = new Proxy({} as ReturnType<typeof createSupabaseClient>, {
+  get: (target, prop) => {
+    const client = getSupabaseClient();
+    return client[prop as keyof typeof client];
+  }
+});
 
 // Export a function to create new Supabase clients
 export function createClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
   if (!supabaseUrl || !supabaseKey) {
     throw new Error(
       "Missing Supabase credentials. Please check your environment variables."
